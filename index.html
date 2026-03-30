@@ -1,0 +1,544 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Networking Essentials | TryHackMe Notes</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg:      #050a0f;
+      --surface: #0b1520;
+      --card:    #0e1c2e;
+      --border:  #1a3050;
+      --glow:    #00d4ff;
+      --glow2:   #00ff88;
+      --glow3:   #ff6b35;
+      --text:    #e2f0ff;
+      --muted:   #5a7a9a;
+      --code-bg: #040d18;
+      --r:       10px;
+      --font-mono: "Cascadia Code", "Fira Code", "Consolas", monospace;
+    }
+    html { scroll-behavior: smooth; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.75;
+      overflow-x: hidden;
+    }
+    ::selection { background: rgba(0,212,255,.25); }
+    body::before {
+      content: "";
+      position: fixed; inset: 0;
+      background-image:
+        linear-gradient(rgba(0,212,255,.04) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0,212,255,.04) 1px, transparent 1px);
+      background-size: 40px 40px;
+      pointer-events: none; z-index: 0;
+    }
+    body > * { position: relative; z-index: 1; }
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: var(--bg); }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+    nav {
+      position: sticky; top: 0; z-index: 200;
+      display: flex; align-items: center; gap: .5rem;
+      padding: 0 2rem; height: 58px;
+      background: rgba(5,10,15,.85);
+      backdrop-filter: blur(16px);
+      border-bottom: 1px solid var(--border);
+    }
+    .nav-logo {
+      font-family: var(--font-mono); font-size: .9rem;
+      color: var(--glow); margin-right: auto;
+      display: flex; align-items: center; gap: .5rem;
+    }
+    .nav-logo .cursor {
+      display: inline-block; width: 8px; height: 16px;
+      background: var(--glow); animation: blink 1s step-end infinite; border-radius: 1px;
+    }
+    @keyframes blink { 50% { opacity: 0; } }
+    .nav-link {
+      display: flex; align-items: center; gap: .4rem;
+      padding: .35rem .8rem; border-radius: 6px;
+      border: 1px solid transparent;
+      color: var(--muted); text-decoration: none;
+      font-size: .8rem; font-weight: 500;
+      transition: all .2s; white-space: nowrap;
+    }
+    .nav-link:hover { color: var(--glow); border-color: rgba(0,212,255,.3); background: rgba(0,212,255,.06); }
+    .nav-link .dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+    .hero {
+      min-height: 92vh; display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      text-align: center; padding: 6rem 2rem 5rem;
+      position: relative; overflow: hidden;
+    }
+    .hero::after {
+      content: ""; position: absolute;
+      width: 800px; height: 800px; border-radius: 50%;
+      background: radial-gradient(circle, rgba(0,212,255,.07) 0%, transparent 70%);
+      animation: pulse-ring 4s ease-in-out infinite; pointer-events: none;
+    }
+    @keyframes pulse-ring {
+      0%,100% { transform: scale(.8); opacity: .6; }
+      50%      { transform: scale(1.1); opacity: 1; }
+    }
+    .hero-nodes { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+    .node {
+      position: absolute; width: 8px; height: 8px;
+      background: var(--glow); border-radius: 50%;
+      box-shadow: 0 0 10px var(--glow);
+      animation: float-node linear infinite; opacity: 0;
+    }
+    @keyframes float-node {
+      0%   { opacity: 0; transform: translateY(100vh) scale(0); }
+      10%  { opacity: .7; }
+      90%  { opacity: .4; }
+      100% { opacity: 0; transform: translateY(-20px) scale(1.5); }
+    }
+    .hero-badge {
+      display: inline-flex; align-items: center; gap: .5rem;
+      background: rgba(0,212,255,.08); border: 1px solid rgba(0,212,255,.3);
+      border-radius: 999px; padding: .4rem 1.1rem;
+      font-size: .75rem; font-weight: 700; letter-spacing: .12em;
+      text-transform: uppercase; color: var(--glow); margin-bottom: 2rem;
+      animation: fade-up .6s ease both;
+    }
+    .hero-badge .ping {
+      width: 8px; height: 8px; border-radius: 50%; background: var(--glow2);
+      animation: ping .9s cubic-bezier(0,0,.2,1) infinite;
+    }
+    @keyframes ping { 0% { transform: scale(1); opacity: 1; } 75%,100% { transform: scale(2); opacity: 0; } }
+    @keyframes fade-up { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+    .hero h1 {
+      font-size: clamp(2.8rem, 7vw, 5.5rem); font-weight: 900;
+      line-height: 1.1; letter-spacing: -.03em; margin-bottom: 1.5rem;
+      animation: fade-up .7s .1s ease both;
+    }
+    .hero h1 .line1 { color: var(--text); display: block; }
+    .hero h1 .line2 {
+      display: block;
+      background: linear-gradient(90deg, var(--glow), var(--glow2) 50%, var(--glow));
+      background-size: 200% auto;
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+      background-clip: text;
+      animation: fade-up .7s .1s ease both, shine 3s linear infinite;
+    }
+    @keyframes shine { to { background-position: 200% center; } }
+    .hero-sub { font-size: 1.1rem; color: var(--muted); max-width: 580px; margin-bottom: 3rem; animation: fade-up .7s .2s ease both; }
+    .hero-pills { display: flex; flex-wrap: wrap; justify-content: center; gap: .6rem; margin-bottom: 3.5rem; animation: fade-up .7s .3s ease both; }
+    .pill {
+      background: rgba(0,212,255,.06); border: 1px solid rgba(0,212,255,.2);
+      border-radius: 999px; padding: .4rem 1rem; font-size: .78rem;
+      color: var(--glow); font-family: var(--font-mono);
+    }
+    .hero-scroll { display: flex; flex-direction: column; align-items: center; gap: .4rem; color: var(--muted); font-size: .75rem; animation: fade-up .7s .5s ease both; }
+    .scroll-arrow {
+      width: 20px; height: 20px;
+      border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted);
+      transform: rotate(45deg); animation: bounce 1.4s ease-in-out infinite;
+    }
+    @keyframes bounce { 0%,100% { transform: rotate(45deg) translateY(0); } 50% { transform: rotate(45deg) translateY(6px); } }
+    .container { max-width: 900px; margin: 0 auto; padding: 0 2rem 8rem; }
+    .card {
+      position: relative; background: var(--card);
+      border: 1px solid var(--border); border-radius: var(--r);
+      padding: 2.8rem 3rem; margin-bottom: 2.5rem; overflow: hidden;
+      transition: border-color .3s, box-shadow .3s;
+    }
+    .card:hover { border-color: rgba(0,212,255,.4); box-shadow: 0 0 40px rgba(0,212,255,.07); }
+    .card::before {
+      content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px;
+      background: linear-gradient(180deg, var(--card-accent, var(--glow)) 0%, transparent 100%);
+      border-radius: var(--r) 0 0 var(--r);
+    }
+    .card.c-dhcp  { --card-accent: var(--glow);  }
+    .card.c-arp   { --card-accent: var(--glow2); }
+    .card.c-icmp  { --card-accent: #a78bfa; }
+    .card.c-route { --card-accent: var(--glow3); }
+    .card.c-nat   { --card-accent: #fb7185; }
+    .card.c-end   { --card-accent: var(--glow2); }
+    .section-tag {
+      display: inline-flex; align-items: center; gap: .4rem;
+      font-family: var(--font-mono); font-size: .68rem; font-weight: 700;
+      letter-spacing: .14em; text-transform: uppercase;
+      color: var(--card-accent, var(--glow)); margin-bottom: .8rem;
+    }
+    .section-tag .tag-num {
+      background: rgba(0,212,255,.1); border: 1px solid rgba(0,212,255,.25);
+      border-radius: 4px; padding: .1rem .4rem;
+    }
+    h2.card-title {
+      font-size: 1.75rem; font-weight: 800; color: var(--text);
+      margin-bottom: 1.5rem; padding-bottom: 1rem; border-bottom: 1px solid var(--border);
+    }
+    h3.sub { font-size: 1rem; font-weight: 700; color: var(--card-accent, var(--glow)); margin: 1.8rem 0 .6rem; }
+    p { color: #9bb5d0; margin-bottom: .9rem; }
+    ul, ol { padding-left: 1.4rem; color: #9bb5d0; margin-bottom: .9rem; }
+    li { margin-bottom: .35rem; }
+    strong { color: var(--text); }
+    code {
+      font-family: var(--font-mono); font-size: .85em;
+      background: rgba(0,212,255,.1); border: 1px solid rgba(0,212,255,.2);
+      border-radius: 4px; padding: .1em .4em; color: var(--glow);
+    }
+    .dora-wrap {
+      display: grid; grid-template-columns: repeat(4, 1fr);
+      gap: 0; position: relative; margin: 1.5rem 0;
+    }
+    .dora-wrap::before {
+      content: ""; position: absolute;
+      top: 36px; left: 12.5%; right: 12.5%;
+      height: 2px; background: linear-gradient(90deg, var(--glow), var(--glow2)); z-index: 0;
+    }
+    .dora-step { display: flex; flex-direction: column; align-items: center; text-align: center; padding: .5rem; position: relative; z-index: 1; }
+    .dora-icon {
+      width: 56px; height: 56px; background: var(--surface);
+      border: 2px solid var(--glow); border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.4rem; margin-bottom: .7rem;
+      box-shadow: 0 0 18px rgba(0,212,255,.25); transition: box-shadow .3s;
+    }
+    .dora-step:nth-child(1) .dora-icon { border-color: var(--glow);  }
+    .dora-step:nth-child(2) .dora-icon { border-color: #a78bfa; box-shadow: 0 0 18px rgba(167,139,250,.3); }
+    .dora-step:nth-child(3) .dora-icon { border-color: var(--glow2); box-shadow: 0 0 18px rgba(0,255,136,.3); }
+    .dora-step:nth-child(4) .dora-icon { border-color: var(--glow3); box-shadow: 0 0 18px rgba(255,107,53,.3); }
+    .dora-title { font-weight: 800; font-size: .88rem; color: var(--text); margin-bottom: .25rem; }
+    .dora-desc  { font-size: .73rem; color: var(--muted); line-height: 1.4; }
+    .terminal {
+      background: var(--code-bg); border: 1px solid var(--border);
+      border-radius: var(--r); overflow: hidden; margin: 1.2rem 0 1.6rem;
+      box-shadow: 0 4px 30px rgba(0,0,0,.5);
+    }
+    .term-bar {
+      display: flex; align-items: center; gap: .5rem;
+      padding: .65rem 1rem; background: rgba(255,255,255,.03);
+      border-bottom: 1px solid var(--border);
+    }
+    .term-dot { width: 12px; height: 12px; border-radius: 50%; }
+    .td-r { background: #ff5f57; } .td-y { background: #febc2e; } .td-g { background: #28c840; }
+    .term-title { font-family: var(--font-mono); font-size: .72rem; color: var(--muted); margin-left: .3rem; }
+    .term-pre {
+      font-family: var(--font-mono); font-size: .8rem; line-height: 1.7;
+      padding: 1.2rem 1.4rem; overflow-x: auto; color: #7ec8e3; white-space: pre;
+    }
+    .tp { color: #00ff88; } .tc { color: #546e7a; } .th { color: #f48fb1; } .tn { color: #00d4ff; }
+    .proto-table { width: 100%; border-collapse: collapse; margin: 1rem 0 1.4rem; font-size: .88rem; }
+    .proto-table th {
+      text-align: left; padding: .7rem 1rem; border-bottom: 1px solid var(--glow);
+      font-family: var(--font-mono); font-size: .72rem; letter-spacing: .1em;
+      text-transform: uppercase; color: var(--glow); background: rgba(0,212,255,.04);
+    }
+    .proto-table td { padding: .7rem 1rem; border-bottom: 1px solid var(--border); color: #9bb5d0; vertical-align: top; }
+    .proto-table tr:last-child td { border-bottom: none; }
+    .proto-table tr:hover td { background: rgba(0,212,255,.03); }
+    .proto-badge {
+      display: inline-block; background: rgba(0,212,255,.1);
+      border: 1px solid rgba(0,212,255,.3); border-radius: 5px;
+      padding: .15rem .55rem; font-family: var(--font-mono);
+      font-size: .8rem; font-weight: 700; color: var(--glow);
+    }
+    .answers {
+      margin-top: 2rem; background: rgba(0,255,136,.04);
+      border: 1px solid rgba(0,255,136,.25); border-radius: var(--r); padding: 1.2rem 1.6rem;
+    }
+    .answers-head {
+      display: flex; align-items: center; gap: .5rem;
+      font-family: var(--font-mono); font-size: .72rem;
+      text-transform: uppercase; letter-spacing: .12em;
+      font-weight: 700; color: var(--glow2); margin-bottom: 1rem;
+    }
+    .qa { margin-bottom: .75rem; }
+    .qa:last-child { margin-bottom: 0; }
+    .qa .q { font-size: .84rem; color: var(--muted); margin-bottom: .2rem; }
+    .qa .a { font-family: var(--font-mono); font-size: .88rem; font-weight: 700; color: var(--glow2); display: flex; align-items: center; gap: .4rem; }
+    .qa .a::before { content: "->"; color: var(--glow2); opacity: .6; }
+    .nat-table { width: 100%; border-collapse: collapse; margin: 1rem 0; font-size: .85rem; }
+    .nat-table th {
+      background: rgba(251,113,133,.08); color: #fb7185; padding: .6rem .9rem;
+      text-align: left; border-bottom: 1px solid rgba(251,113,133,.4);
+      font-family: var(--font-mono); font-size: .7rem; text-transform: uppercase; letter-spacing: .08em;
+    }
+    .nat-table td { padding: .6rem .9rem; border-bottom: 1px solid var(--border); font-family: var(--font-mono); font-size: .82rem; color: #9bb5d0; }
+    .nat-table tr:last-child td { border-bottom: none; }
+    .nat-table tr:hover td { background: rgba(251,113,133,.04); }
+    .flag-box {
+      position: relative; margin-top: 2rem;
+      background: linear-gradient(135deg, rgba(0,255,136,.07), rgba(0,212,255,.07));
+      border: 1px solid rgba(0,255,136,.4); border-radius: var(--r);
+      padding: 2rem; text-align: center; overflow: hidden;
+    }
+    .flag-box::before {
+      content: ""; position: absolute; inset: 0;
+      background: linear-gradient(90deg, transparent 0%, rgba(0,255,136,.05) 50%, transparent 100%);
+      animation: scan 2s linear infinite;
+    }
+    @keyframes scan { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+    .flag-label { font-family: var(--font-mono); font-size: .7rem; text-transform: uppercase; letter-spacing: .15em; color: var(--glow2); margin-bottom: .6rem; font-weight: 700; }
+    .flag-value {
+      font-family: var(--font-mono); font-size: 1.6rem; font-weight: 900;
+      background: linear-gradient(90deg, var(--glow2), var(--glow));
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+      background-clip: text; letter-spacing: .04em;
+    }
+    .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; margin-bottom: 2.5rem; }
+    .stat { background: var(--card); border: 1px solid var(--border); border-radius: var(--r); padding: 1.4rem; text-align: center; transition: border-color .3s; }
+    .stat:hover { border-color: rgba(0,212,255,.4); }
+    .stat-num { font-family: var(--font-mono); font-size: 2rem; font-weight: 900; color: var(--glow); display: block; line-height: 1; margin-bottom: .3rem; }
+    .stat-label { font-size: .75rem; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; }
+    footer { border-top: 1px solid var(--border); text-align: center; padding: 2.5rem 2rem; color: var(--muted); font-size: .82rem; }
+    footer a { color: var(--glow); text-decoration: none; }
+    footer a:hover { text-decoration: underline; }
+    @media (max-width: 700px) {
+      .card { padding: 1.8rem 1.4rem; }
+      .dora-wrap { grid-template-columns: 1fr 1fr; }
+      .dora-wrap::before { display: none; }
+      .stats { grid-template-columns: 1fr 1fr; }
+      nav .nav-link { display: none; }
+      .hero h1 { font-size: 2.6rem; }
+    }
+  </style>
+</head>
+<body>
+
+<nav>
+  <div class="nav-logo">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="9"/><line x1="12" y1="3" x2="12" y2="9"/><line x1="12" y1="15" x2="12" y2="21"/><line x1="3" y1="12" x2="9" y2="12"/><line x1="15" y1="12" x2="21" y2="12"/></svg>
+    net_essentials.md
+    <span class="cursor"></span>
+  </div>
+  <a href="#dhcp"    class="nav-link"><span class="dot"></span>DHCP</a>
+  <a href="#arp"     class="nav-link"><span class="dot"></span>ARP</a>
+  <a href="#icmp"    class="nav-link"><span class="dot"></span>ICMP</a>
+  <a href="#routing" class="nav-link"><span class="dot"></span>Routing</a>
+  <a href="#nat"     class="nav-link"><span class="dot"></span>NAT</a>
+</nav>
+
+<header class="hero">
+  <div class="hero-nodes" id="heroNodes"></div>
+  <div class="hero-badge"><span class="ping"></span>TryHackMe &mdash; Room Write-up</div>
+  <h1><span class="line1">Networking</span><span class="line2">Essentials</span></h1>
+  <p class="hero-sub">A deep-dive into DHCP, ARP, ICMP, Routing &amp; NAT &mdash; the core protocols powering every network you have ever used.</p>
+  <div class="hero-pills">
+    <span class="pill">DHCP / DORA</span>
+    <span class="pill">ARP</span>
+    <span class="pill">ICMP</span>
+    <span class="pill">ping + traceroute</span>
+    <span class="pill">OSPF / BGP / RIP</span>
+    <span class="pill">NAT</span>
+    <span class="pill">UDP :67/:68</span>
+    <span class="pill">TTL</span>
+  </div>
+  <div class="hero-scroll"><span>Scroll to explore</span><div class="scroll-arrow"></div></div>
+</header>
+
+<main class="container">
+
+  <div class="stats">
+    <div class="stat"><span class="stat-num">5</span><span class="stat-label">Protocols Covered</span></div>
+    <div class="stat"><span class="stat-num">4</span><span class="stat-label">DHCP DORA Steps</span></div>
+    <div class="stat"><span class="stat-num">65k</span><span class="stat-label">Max NAT Connections</span></div>
+  </div>
+
+  <!-- DHCP -->
+  <section class="card c-dhcp" id="dhcp">
+    <div class="section-tag"><span class="tag-num">01</span> Protocol</div>
+    <h2 class="card-title">DHCP &mdash; Give Me My Network Settings</h2>
+    <p>You walk into a coffee shop, open your laptop, connect to the WiFi, and you are online &mdash; without typing a single IP address. That is <strong>DHCP (Dynamic Host Configuration Protocol)</strong>. It runs over UDP: server listens on port <strong>67</strong>, clients send from port <strong>68</strong>.</p>
+    <p>Every device joining a network needs at least three things:</p>
+    <ul>
+      <li>An <strong>IP address</strong> &amp; subnet mask</li>
+      <li>A <strong>router (gateway)</strong> to reach other networks</li>
+      <li>A <strong>DNS server</strong> to resolve domain names</li>
+    </ul>
+    <p>Manually configuring these works for servers (they stay put), but mobile devices switch networks constantly. DHCP automates it all and prevents IP conflicts.</p>
+    <h3 class="sub">The DORA Handshake</h3>
+    <div class="dora-wrap">
+      <div class="dora-step"><div class="dora-icon">&#128225;</div><div class="dora-title">Discover</div><div class="dora-desc">Client broadcasts DHCPDISCOVER seeking a server</div></div>
+      <div class="dora-step"><div class="dora-icon">&#128230;</div><div class="dora-title">Offer</div><div class="dora-desc">Server replies with an available IP via DHCPOFFER</div></div>
+      <div class="dora-step"><div class="dora-icon">&#9989;</div><div class="dora-title">Request</div><div class="dora-desc">Client accepts with DHCPREQUEST message</div></div>
+      <div class="dora-step"><div class="dora-icon">&#128274;</div><div class="dora-title">Acknowledge</div><div class="dora-desc">Server confirms with DHCPACK &mdash; IP is yours</div></div>
+    </div>
+    <h3 class="sub">Packet Capture</h3>
+    <div class="terminal">
+      <div class="term-bar"><span class="term-dot td-r"></span><span class="term-dot td-y"></span><span class="term-dot td-g"></span><span class="term-title">tshark &ndash; DHCP-G5000.pcap</span></div>
+      <div class="term-pre"><span class="tp">user@TryHackMe $</span> tshark -r DHCP-G5000.pcap -n
+
+  <span class="tn">1</span>  0.000000  <span class="th">0.0.0.0</span>       ->  <span class="th">255.255.255.255</span>  DHCP <span class="tp">Discover</span>  TX 0xfb92d53f
+  <span class="tn">2</span>  0.013904  <span class="tn">192.168.66.1</span>  ->  <span class="tn">192.168.66.133</span>   DHCP <span class="tp">Offer</span>     TX 0xfb92d53f
+  <span class="tn">3</span>  4.115318  <span class="th">0.0.0.0</span>       ->  <span class="th">255.255.255.255</span>  DHCP <span class="tp">Request</span>   TX 0xfb92d53f
+  <span class="tn">4</span>  4.228117  <span class="tn">192.168.66.1</span>  ->  <span class="tn">192.168.66.133</span>   DHCP <span class="tp">ACK</span>       TX 0xfb92d53f
+
+<span class="tc">  # Client has no IP yet -> sends from 0.0.0.0 to broadcast 255.255.255.255
+  # Link layer destination MAC = ff:ff:ff:ff:ff:ff (broadcast)</span></div>
+    </div>
+    <div class="answers">
+      <div class="answers-head">&#10003; Room Answers</div>
+      <div class="qa"><div class="q">Q1 &mdash; How many steps does DHCP use?</div><div class="a">4</div></div>
+      <div class="qa"><div class="q">Q2 &mdash; Destination IP in a DHCP Discover packet?</div><div class="a">255.255.255.255</div></div>
+      <div class="qa"><div class="q">Q3 &mdash; Source IP a client uses during DHCP?</div><div class="a">0.0.0.0</div></div>
+    </div>
+  </section>
+
+  <!-- ARP -->
+  <section class="card c-arp" id="arp">
+    <div class="section-tag" style="--card-accent:var(--glow2)"><span class="tag-num">02</span> Protocol</div>
+    <h2 class="card-title">ARP &mdash; Bridging Layer 3 to Layer 2</h2>
+    <p>IP addresses work at Layer 3, but Ethernet communication happens at Layer 2 with <strong>MAC addresses</strong>. <strong>ARP (Address Resolution Protocol)</strong> resolves an IP address to its MAC. It is encapsulated directly in an Ethernet frame &mdash; not inside UDP or IP.</p>
+    <h3 class="sub" style="color:var(--glow2)">How It Works</h3>
+    <ul>
+      <li>Host A broadcasts an <strong>ARP Request</strong> to <code>ff:ff:ff:ff:ff:ff</code>: &ldquo;Who has IP X?&rdquo;</li>
+      <li>Host B (owner of IP X) sends an <strong>ARP Reply</strong> with its MAC address</li>
+      <li>Both hosts can now exchange Ethernet frames directly</li>
+    </ul>
+    <h3 class="sub" style="color:var(--glow2)">Capture (tshark)</h3>
+    <div class="terminal">
+      <div class="term-bar"><span class="term-dot td-r"></span><span class="term-dot td-y"></span><span class="term-dot td-g"></span><span class="term-title">tshark &ndash; arp.pcapng</span></div>
+      <div class="term-pre"><span class="tp">user@TryHackMe $</span> tshark -r arp.pcapng -Nn
+
+  <span class="tn">1</span>  0.000000  <span class="th">cc:5e:f8:02:21:a7</span> -> <span class="th">ff:ff:ff:ff:ff:ff</span>  ARP  Who has <span class="tn">192.168.66.1</span>? Tell <span class="tn">192.168.66.89</span>
+  <span class="tn">2</span>  0.003567  <span class="tp">44:df:65:d8:fe:6c</span> -> <span class="th">cc:5e:f8:02:21:a7</span>  ARP  <span class="tn">192.168.66.1</span> is at <span class="tp">44:df:65:d8:fe:6c</span></div>
+    </div>
+    <h3 class="sub" style="color:var(--glow2)">Capture (tcpdump)</h3>
+    <div class="terminal">
+      <div class="term-bar"><span class="term-dot td-r"></span><span class="term-dot td-y"></span><span class="term-dot td-g"></span><span class="term-title">tcpdump &ndash; arp.pcapng</span></div>
+      <div class="term-pre"><span class="tp">user@TryHackMe $</span> tcpdump -r arp.pcapng -n -v
+
+17:23:44.506615  ARP, Request  who-has <span class="tn">192.168.66.1</span> tell <span class="tn">192.168.66.89</span>, length 28
+17:23:44.510182  ARP, Reply    <span class="tn">192.168.66.1</span> is-at <span class="tp">44:df:65:d8:fe:6c</span>, length 28</div>
+    </div>
+    <div class="answers" style="background:rgba(0,255,136,.04);border-color:rgba(0,255,136,.25)">
+      <div class="answers-head">&#10003; Room Answers</div>
+      <div class="qa"><div class="q">Q1 &mdash; Destination MAC used in an ARP Request?</div><div class="a">ff:ff:ff:ff:ff:ff</div></div>
+      <div class="qa"><div class="q">Q2 &mdash; MAC address of 192.168.66.1?</div><div class="a">44:df:65:d8:fe:6c</div></div>
+    </div>
+  </section>
+
+  <!-- ICMP -->
+  <section class="card c-icmp" id="icmp">
+    <div class="section-tag" style="--card-accent:#a78bfa"><span class="tag-num">03</span> Protocol</div>
+    <h2 class="card-title">ICMP &mdash; Troubleshooting Networks</h2>
+    <p><strong>ICMP (Internet Control Message Protocol)</strong> is the diagnostic backbone of the Internet. Two commands rely on it:</p>
+    <ul>
+      <li><code>ping</code> &mdash; tests if a host is alive and measures round-trip time (RTT)</li>
+      <li><code>traceroute</code> (Linux/macOS) / <code>tracert</code> (Windows) &mdash; maps the route packets take</li>
+    </ul>
+    <h3 class="sub" style="color:#a78bfa">Ping</h3>
+    <p>Sends an <strong>ICMP Echo Request (Type 8)</strong>. A live target replies with an <strong>ICMP Echo Reply (Type 0)</strong>. Firewalls may block it. Use <code>-c 4</code> to send four packets.</p>
+    <div class="terminal">
+      <div class="term-bar"><span class="term-dot td-r"></span><span class="term-dot td-y"></span><span class="term-dot td-g"></span><span class="term-title">bash &ndash; ping</span></div>
+      <div class="term-pre"><span class="tp">user@TryHackMe $</span> ping <span class="tn">192.168.11.1</span> -c 4
+
+PING 192.168.11.1 56(84) bytes of data.
+64 bytes from 192.168.11.1: icmp_seq=1  ttl=63  time=<span class="tp">11.2 ms</span>
+64 bytes from 192.168.11.1: icmp_seq=2  ttl=63  time=<span class="tp">3.81 ms</span>
+64 bytes from 192.168.11.1: icmp_seq=3  ttl=63  time=<span class="tp">3.99 ms</span>
+64 bytes from 192.168.11.1: icmp_seq=4  ttl=63  time=<span class="tp">23.4 ms</span>
+
+--- 192.168.11.1 ping statistics ---
+4 packets transmitted, 4 received, <span class="tp">0% packet loss</span>, time 3003ms
+rtt min/avg/max/mdev = 3.805/10.596/23.366/7.956 ms</div>
+    </div>
+    <h3 class="sub" style="color:#a78bfa">Traceroute &amp; the TTL Trick</h3>
+    <p>Each router decrements the <strong>TTL</strong> field by 1. When TTL reaches <strong>0</strong>, the router drops the packet and sends back an <strong>ICMP Time Exceeded (Type 11)</strong>, revealing its IP. Traceroute exploits this by probing with TTL = 1, 2, 3 &hellip; to map every hop.</p>
+    <div class="terminal">
+      <div class="term-bar"><span class="term-dot td-r"></span><span class="term-dot td-y"></span><span class="term-dot td-g"></span><span class="term-title">bash &ndash; traceroute example.com</span></div>
+      <div class="term-pre"><span class="tp">user@TryHackMe $</span> traceroute example.com
+
+traceroute to example.com (<span class="tn">93.184.215.14</span>), 30 hops max
+ <span class="tn"> 1</span>  _gateway (<span class="tn">192.168.66.1</span>)         4.4 ms
+ <span class="tn"> 2</span>  192.168.11.1                    5.8 ms
+ <span class="tn"> 3</span>  100.104.0.1                    11.1 ms
+ <span class="tn"> 4</span>  10.149.1.45                     6.1 ms
+ <span class="tn"> 5</span>  <span class="tc">* * *  &lt;-- no ICMP reply (filtered by router)</span>
+ <span class="tn"> 8</span>  172.16.48.1                     5.7 ms
+ <span class="tn"> 9</span>  ae81.edge4.Marseille1.Level3.net  50.8 ms
+ <span class="tn">16</span>  <span class="tp">93.184.215.14</span>                 140.6 ms  <span class="tc">&lt;-- destination reached</span></div>
+    </div>
+    <div class="answers" style="background:rgba(167,139,250,.05);border-color:rgba(167,139,250,.3)">
+      <div class="answers-head" style="color:#a78bfa">&#10003; Room Answers</div>
+      <div class="qa"><div class="q">Q1 &mdash; How many bytes were sent in the echo (ping) request?</div><div class="a" style="color:#a78bfa">40</div></div>
+      <div class="qa"><div class="q">Q2 &mdash; Which IP header field must reach zero for traceroute?</div><div class="a" style="color:#a78bfa">TTL</div></div>
+    </div>
+  </section>
+
+  <!-- ROUTING -->
+  <section class="card c-route" id="routing">
+    <div class="section-tag" style="--card-accent:var(--glow3)"><span class="tag-num">04</span> Protocol</div>
+    <h2 class="card-title">Routing &mdash; Finding the Best Path</h2>
+    <p>The Internet is millions of routers connecting billions of devices. When a packet leaves your machine it needs to know which link to take at each hop. <strong>Routing protocols</strong> share topology info so each router can independently compute the best path.</p>
+    <table class="proto-table">
+      <thead><tr><th>Protocol</th><th>Full Name</th><th>How It Works</th></tr></thead>
+      <tbody>
+        <tr><td><span class="proto-badge">OSPF</span></td><td>Open Shortest Path First</td><td>Routers share full topology; each builds a complete map and picks the most efficient route to every destination.</td></tr>
+        <tr><td><span class="proto-badge" style="color:#fb923c;border-color:rgba(251,146,60,.3);background:rgba(251,146,60,.1)">EIGRP</span></td><td>Enhanced Interior Gateway Routing Protocol</td><td>Cisco proprietary. Factors in bandwidth &amp; delay &mdash; more sophisticated than simple hop counts.</td></tr>
+        <tr><td><span class="proto-badge" style="color:#f472b6;border-color:rgba(244,114,182,.3);background:rgba(244,114,182,.1)">BGP</span></td><td>Border Gateway Protocol</td><td>The Internet backbone protocol. ISPs use it to exchange reachability info across autonomous systems.</td></tr>
+        <tr><td><span class="proto-badge" style="color:#34d399;border-color:rgba(52,211,153,.3);background:rgba(52,211,153,.1)">RIP</span></td><td>Routing Information Protocol</td><td>Simplest &mdash; picks routes by fewest hops. Fine for small networks; scales poorly.</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <!-- NAT -->
+  <section class="card c-nat" id="nat">
+    <div class="section-tag" style="--card-accent:#fb7185"><span class="tag-num">05</span> Protocol</div>
+    <h2 class="card-title">NAT &mdash; Network Address Translation</h2>
+    <p>IPv4 supports about <strong>4 billion addresses</strong>. With every phone, laptop, smart TV, and washing machine going online, that ran out fast. <strong>NAT</strong> solves this by letting many private devices share a single public IP.</p>
+    <h3 class="sub" style="color:#fb7185">How NAT Works</h3>
+    <p>A NAT router maintains a <strong>translation table</strong> mapping each internal <code>IP:port</code> pair to a unique external <code>PublicIP:port</code>. Outbound packets get rewritten; inbound replies are mapped back &mdash; seamlessly. A single public IP can support up to <strong>~65,535 port mappings</strong> per protocol.</p>
+    <h3 class="sub" style="color:#fb7185">Translation Table</h3>
+    <table class="nat-table">
+      <thead><tr><th>Private IP</th><th>Private Port</th><th></th><th>Public IP</th><th>Public Port</th></tr></thead>
+      <tbody>
+        <tr><td>192.168.0.129</td><td>15401</td><td>-&gt;</td><td>212.3.4.5</td><td>19273</td></tr>
+        <tr><td>192.168.0.130</td><td>22801</td><td>-&gt;</td><td>212.3.4.5</td><td>31042</td></tr>
+        <tr><td>192.168.0.131</td><td>9980</td><td>-&gt;</td><td>212.3.4.5</td><td>44100</td></tr>
+      </tbody>
+    </table>
+    <div class="answers" style="background:rgba(251,113,133,.05);border-color:rgba(251,113,133,.3)">
+      <div class="answers-head" style="color:#fb7185">&#10003; Room Answers</div>
+      <div class="qa"><div class="q">Q1 &mdash; Public IP the phone appears to use?</div><div class="a" style="color:#fb7185">212.3.4.5</div></div>
+      <div class="qa"><div class="q">Q2 &mdash; Approx thousand simultaneous TCP connections?</div><div class="a" style="color:#fb7185">65</div></div>
+    </div>
+  </section>
+
+  <!-- CONCLUSION -->
+  <section class="card c-end">
+    <div class="section-tag"><span class="tag-num">&#10003;</span> Closing Notes</div>
+    <h2 class="card-title">Room Complete</h2>
+    <p>This room covered the five protocols that silently power every network interaction you have. They run in the background on every packet your device sends.</p>
+    <ul>
+      <li><strong>DHCP</strong> &mdash; automatic config via the 4-step DORA handshake (UDP 67/68)</li>
+      <li><strong>ARP</strong> &mdash; resolves IP to MAC so Ethernet frames can be addressed correctly</li>
+      <li><strong>ICMP</strong> &mdash; ping measures reachability, traceroute maps hops via TTL exploitation</li>
+      <li><strong>Routing</strong> &mdash; OSPF, EIGRP, BGP, and RIP determine the optimal path across the Internet</li>
+      <li><strong>NAT</strong> &mdash; one public IP shared by thousands of private devices via port mapping</li>
+    </ul>
+    <div class="flag-box">
+      <div class="flag-label">&#128681; Room Flag Captured</div>
+      <div class="flag-value">THM{computer_is_happy}</div>
+    </div>
+  </section>
+
+</main>
+
+<footer>
+  Written by <strong>Baig</strong> &nbsp;&middot;&nbsp;
+  Based on the <a href="https://tryhackme.com" target="_blank" rel="noopener noreferrer">TryHackMe</a>
+  Networking Essentials room &nbsp;&middot;&nbsp; March 2026
+</footer>
+
+<script>
+  const wrap = document.getElementById('heroNodes');
+  for (let i = 0; i < 22; i++) {
+    const n = document.createElement('div');
+    n.className = 'node';
+    const size = 4 + Math.random() * 6;
+    n.style.cssText = `left:${Math.random()*100}%;width:${size}px;height:${size}px;animation-duration:${5+Math.random()*8}s;animation-delay:${Math.random()*6}s;background:${Math.random()>.5?'var(--glow)':'var(--glow2)'};box-shadow:0 0 ${size*2}px ${Math.random()>.5?'var(--glow)':'var(--glow2)'};`;
+    wrap.appendChild(n);
+  }
+</script>
+</body>
+</html>
